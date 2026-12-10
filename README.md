@@ -19,7 +19,9 @@ npm run dev      # http://localhost:4321
 npm run build    # static output in dist/
 ```
 
-Astro 5 is used because Astro 7 needs Node 22.23.4 or newer.
+The site runs on Astro 7, which needs Node 22.23.4 or newer (`engines` in
+`package.json`). `mise install` and the `node:22-alpine` build image both
+resolve to a new enough Node 22.
 
 ### Photos and record audio
 

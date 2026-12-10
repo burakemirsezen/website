@@ -13,11 +13,14 @@
     "room:check": "node scripts/room.mjs check"
   },
   "dependencies": {
-    "@fontsource-variable/public-sans": "^5.3.0",
-    "astro": "^5.18.2",
+    "@fontsource-variable/public-sans": "^5.3.1",
+    "astro": "^7.5.0",
     "three": "0.181.0"
   },
   "devDependencies": {
     "@types/three": "^0.181.0"
+  },
+  "engines": {
+    "node": ">=22.23.4"
   }
 }
