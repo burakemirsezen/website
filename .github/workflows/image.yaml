@@ -1,29 +1,36 @@
 name: image
 
-# Builds the site on every push and pull request. A version tag (v0.1.0) also
-# pushes ghcr.io/<owner>/website:0.1.0, which home-infra references.
 on:
   push:
     branches: [main]
-    tags: ['v*']
   pull_request:
+  workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   packages: write
+
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - id: meta
-        uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository_owner }}/website
-          tags: type=semver,pattern={{version}}
-      - if: startsWith(github.ref, 'refs/tags/v')
+          fetch-depth: 0
+      - id: version
+        run: |
+          v="$(node -p 'require("./package.json").version')"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "tag=v$v" >> "$GITHUB_OUTPUT"
+          release=false
+          if [ "$GITHUB_REF" = "refs/heads/main" ] && ! git rev-parse -q --verify "refs/tags/v$v" >/dev/null; then release=true; fi
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - if: steps.version.outputs.release == 'true'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -33,6 +40,13 @@ jobs:
         with:
           context: .
           build-args: COMMIT_SHA=${{ github.sha }}
-          push: ${{ startsWith(github.ref, 'refs/tags/v') }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          push: ${{ steps.version.outputs.release == 'true' }}
+          tags: ghcr.io/${{ github.repository_owner }}/website:${{ steps.version.outputs.version }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+      - if: steps.version.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "${{ steps.version.outputs.tag }}" --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "${{ steps.version.outputs.tag }}" --generate-notes

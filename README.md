@@ -105,8 +105,23 @@ git add src/assets/bake
 
 ## Release and deploy
 
-`.github/workflows/image.yaml` builds the image on every push. Pushing a tag
-such as `v0.1.0` also publishes `ghcr.io/<owner>/website:0.1.0`.
+A release is a `version` bump in `package.json` (and the matching
+`package-lock.json` entries, which `npm version <x.y.z> --no-git-tag-version`
+updates together), merged to `main`. Nobody tags by hand.
+
+`.github/workflows/image.yaml` builds the image on every push and pull request,
+so a broken build fails the PR. On a push to `main` it reads the version from
+`package.json`; if the tag `v<version>` does not exist yet, it pushes
+`ghcr.io/<owner>/website:<version>` (no `v`) and creates the GitHub release
+`v<version>` with generated notes, which creates the tag. If the tag exists,
+nothing is pushed. A version that reached `main` without a release is released
+by the next push to `main` or by running the workflow by hand
+(`workflow_dispatch`). The commit SHA is passed to the build as `COMMIT_SHA`
+and shown in the page footer.
+
+Tags made with the workflow's own `GITHUB_TOKEN` don't trigger other
+workflows, which is why the same job pushes the image instead of a separate
+tag-triggered run.
 
 The GHCR package must be public, or the `website` namespace in the cluster
 needs an image pull secret. Then set the same tag in
